@@ -1,0 +1,866 @@
+openapi: 3.1.0
+info:
+  title: Fintech Ledger API
+  version: 1.0.0
+  description: |
+    API de ledger financeiro com partidas dobradas, idempotencia, suporte
+    multi-moeda e valores monetarios representados como inteiros em centavos.
+servers:
+  - url: http://localhost:5179
+    description: Ambiente local
+tags:
+  - name: Accounts
+    description: Gerenciamento de contas e saldos.
+  - name: Transactions
+    description: Operacoes imutaveis do ledger.
+
+paths:
+  /api/v1/accounts:
+    post:
+      tags: [Accounts]
+      operationId: createAccount
+      summary: Criar conta
+      description: Cria uma conta ACTIVE e seu balance zerado.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAccountRequest'
+            example:
+              name: Conta principal
+              type: LIABILITY
+              currency: BRL
+              externalId: customer-123
+              metadata:
+                segment: retail
+      responses:
+        '201':
+          description: Conta criada.
+          headers:
+            Location:
+              schema:
+                type: string
+              example: /api/v1/accounts/8f11eaf8-e67e-46dd-a17a-61ecf53f7780
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateAccountResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    get:
+      tags: [Accounts]
+      operationId: listAccounts
+      summary: Listar contas
+      description: Retorna contas ordenadas por createdAt decrescente.
+      parameters:
+        - $ref: '#/components/parameters/AccountType'
+        - $ref: '#/components/parameters/AccountStatus'
+        - $ref: '#/components/parameters/Currency'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize100'
+      responses:
+        '200':
+          description: Pagina de contas.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedAccountsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/accounts/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Accounts]
+      operationId: getAccountById
+      summary: Buscar conta por ID
+      responses:
+        '200':
+          description: Conta encontrada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/accounts/{id}/balance:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Accounts]
+      operationId: getAccountBalance
+      summary: Consultar saldo da conta
+      description: Todos os valores monetarios sao inteiros em centavos.
+      responses:
+        '200':
+          description: Saldo atual.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountBalance'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/accounts/{id}/statement:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Accounts]
+      operationId: getAccountStatement
+      summary: Consultar extrato da conta
+      description: Retorna entries da conta em intervalo inclusivo, ordenadas por createdAt decrescente.
+      parameters:
+        - $ref: '#/components/parameters/StartDate'
+        - $ref: '#/components/parameters/EndDate'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize200'
+      responses:
+        '200':
+          description: Pagina de lancamentos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedStatementResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/accounts/{id}/status:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    patch:
+      tags: [Accounts]
+      operationId: updateAccountStatus
+      summary: Alterar status da conta
+      description: |
+        Transicoes validas: ACTIVE para FROZEN ou CLOSED; FROZEN para ACTIVE
+        ou CLOSED. Uma conta somente pode ser fechada com saldos zerados.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAccountStatusRequest'
+            example:
+              status: FROZEN
+      responses:
+        '200':
+          description: Conta atualizada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/transactions:
+    post:
+      tags: [Transactions]
+      operationId: createTransaction
+      summary: Criar transacao
+      description: |
+        Cria uma transacao COMMITTED usando partidas dobradas. A soma dos
+        debitos deve ser igual a soma dos creditos. Repetir uma idempotencyKey
+        retorna a transacao existente com status HTTP 200.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTransactionRequest'
+            example:
+              idempotencyKey: pix-e2e-20260611-0001
+              type: PIX_IN
+              description: PIX recebido
+              metadata:
+                pix_e2e_id: E123456789
+              entries:
+                - accountId: 8f11eaf8-e67e-46dd-a17a-61ecf53f7780
+                  direction: DEBIT
+                  amount: 15000
+                  currency: BRL
+                - accountId: 9bce813e-b3c2-475e-b9bf-3dd1e7b64871
+                  direction: CREDIT
+                  amount: 15000
+                  currency: BRL
+      responses:
+        '201':
+          description: Transacao criada.
+          headers:
+            Location:
+              schema:
+                type: string
+              example: /api/v1/transactions/2607b209-d452-4f1d-9106-67be6623c729
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+        '200':
+          description: Transacao existente retornada por idempotencia.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    get:
+      tags: [Transactions]
+      operationId: listTransactions
+      summary: Listar transacoes
+      description: Retorna resumos de transacoes ordenados por createdAt decrescente.
+      parameters:
+        - $ref: '#/components/parameters/TransactionType'
+        - $ref: '#/components/parameters/TransactionStatus'
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/StartDate'
+        - $ref: '#/components/parameters/EndDate'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize100'
+      responses:
+        '200':
+          description: Pagina de transacoes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedTransactionsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/transactions/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Transactions]
+      operationId: getTransactionById
+      summary: Buscar transacao por ID
+      responses:
+        '200':
+          description: Transacao com todas as entries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/transactions/{id}/void:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Transactions]
+      operationId: voidTransaction
+      summary: Estornar transacao
+      description: |
+        Marca a transacao original como VOIDED e cria uma nova transacao
+        ADJUSTMENT COMMITTED com entries invertidas.
+      responses:
+        '201':
+          description: Transacao de estorno criada.
+          headers:
+            Location:
+              schema:
+                type: string
+              example: /api/v1/transactions/71691917-11b3-45d4-b466-51d01251098b
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidTransactionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  parameters:
+    ResourceId:
+      name: id
+      in: path
+      required: true
+      description: UUID do recurso.
+      schema:
+        type: string
+        format: uuid
+      example: 8f11eaf8-e67e-46dd-a17a-61ecf53f7780
+    AccountId:
+      name: accountId
+      in: query
+      description: Retorna transacoes que tenham ao menos uma entry vinculada a conta.
+      schema:
+        type: string
+        format: uuid
+      example: 8f11eaf8-e67e-46dd-a17a-61ecf53f7780
+    AccountType:
+      name: type
+      in: query
+      schema:
+        $ref: '#/components/schemas/AccountType'
+    AccountStatus:
+      name: status
+      in: query
+      schema:
+        $ref: '#/components/schemas/AccountStatus'
+    TransactionType:
+      name: type
+      in: query
+      schema:
+        $ref: '#/components/schemas/TransactionType'
+    TransactionStatus:
+      name: status
+      in: query
+      schema:
+        $ref: '#/components/schemas/TransactionStatus'
+    Currency:
+      name: currency
+      in: query
+      description: Codigo ISO 4217 em letras maiusculas.
+      schema:
+        $ref: '#/components/schemas/Currency'
+    StartDate:
+      name: startDate
+      in: query
+      description: Inicio inclusivo do intervalo em UTC.
+      schema:
+        type: string
+        format: date-time
+      example: '2026-06-01T00:00:00Z'
+    EndDate:
+      name: endDate
+      in: query
+      description: Fim inclusivo do intervalo em UTC.
+      schema:
+        type: string
+        format: date-time
+      example: '2026-06-30T23:59:59Z'
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        default: 1
+      example: 1
+    PageSize100:
+      name: pageSize
+      in: query
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 100
+        default: 20
+      example: 20
+    PageSize200:
+      name: pageSize
+      in: query
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 200
+        default: 50
+      example: 50
+
+  responses:
+    BadRequest:
+      description: Request ou parametros invalidos.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ValidationProblemDetails'
+          example:
+            type: https://httpstatuses.com/400
+            title: Bad Request
+            status: 400
+            detail: One or more validation errors occurred.
+            errors:
+              Currency:
+                - Currency must be a three-character uppercase ISO 4217 code.
+    NotFound:
+      description: Recurso nao encontrado.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          example:
+            type: https://httpstatuses.com/404
+            title: Not Found
+            status: 404
+            detail: The requested resource was not found.
+            errorCodes: [Accounts.NotFound]
+    Conflict:
+      description: Conflito de idempotencia, estado ou concorrencia.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          example:
+            type: https://httpstatuses.com/409
+            title: Conflict
+            status: 409
+            detail: The operation conflicts with the current resource state.
+            errorCodes: [Balances.ConcurrencyConflict]
+    UnprocessableEntity:
+      description: Regra de negocio violada.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          example:
+            type: https://httpstatuses.com/422
+            title: Unprocessable Entity
+            status: 422
+            detail: The operation violates a business rule.
+            errorCodes: [Accounts.InsufficientBalance]
+    InternalServerError:
+      description: Erro interno inesperado.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          example:
+            type: https://httpstatuses.com/500
+            title: Internal Server Error
+            status: 500
+            detail: An unexpected error occurred.
+
+  schemas:
+    AccountType:
+      type: string
+      enum: [ASSET, LIABILITY, REVENUE, EXPENSE, EQUITY]
+      example: LIABILITY
+    AccountStatus:
+      type: string
+      enum: [ACTIVE, FROZEN, CLOSED]
+      example: ACTIVE
+    TransactionStatus:
+      type: string
+      enum: [COMMITTED, VOIDED]
+      example: COMMITTED
+    EntryDirection:
+      type: string
+      enum: [DEBIT, CREDIT]
+      example: DEBIT
+    TransactionType:
+      type: string
+      enum:
+        - PIX_IN
+        - PIX_OUT
+        - TED_IN
+        - TED_OUT
+        - BILL_PAYMENT
+        - DEPOSIT
+        - WITHDRAWAL
+        - P2P_TRANSFER
+        - FEE
+        - REFUND
+        - CHARGEBACK
+        - INVEST_BUY
+        - INVEST_REDEEM
+        - SALARY_DEPOSIT
+        - MOBILE_RECHARGE
+        - CARD_PURCHASE
+        - INTEREST
+        - ADJUSTMENT
+      example: PIX_IN
+    Currency:
+      type: string
+      pattern: '^[A-Z]{3}$'
+      minLength: 3
+      maxLength: 3
+      description: Codigo ISO 4217.
+      example: BRL
+    Metadata:
+      type: [object, 'null']
+      additionalProperties: true
+      description: Dados contextuais arbitrarios armazenados como JSONB.
+      example:
+        source: mobile-app
+    Money:
+      type: integer
+      format: int64
+      description: Valor monetario em centavos.
+      example: 15000
+    UtcTimestamp:
+      type: string
+      format: date-time
+      description: Timestamp UTC ISO 8601 gerado pelo servidor.
+      example: '2026-06-11T14:30:00Z'
+
+    CreateAccountRequest:
+      type: object
+      additionalProperties: false
+      required: [name, type, currency]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          example: Conta principal
+        type:
+          $ref: '#/components/schemas/AccountType'
+        currency:
+          $ref: '#/components/schemas/Currency'
+        metadata:
+          $ref: '#/components/schemas/Metadata'
+        externalId:
+          type: string
+          maxLength: 256
+          example: customer-123
+    CreateAccountResponse:
+      type: object
+      required: [id, name, type, currency, status, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        type:
+          $ref: '#/components/schemas/AccountType'
+        currency:
+          $ref: '#/components/schemas/Currency'
+        status:
+          $ref: '#/components/schemas/AccountStatus'
+        createdAt:
+          $ref: '#/components/schemas/UtcTimestamp'
+    Account:
+      type: object
+      required: [id, name, type, currency, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: Conta principal
+        type:
+          $ref: '#/components/schemas/AccountType'
+        currency:
+          $ref: '#/components/schemas/Currency'
+        status:
+          $ref: '#/components/schemas/AccountStatus'
+        metadata:
+          $ref: '#/components/schemas/Metadata'
+        createdAt:
+          $ref: '#/components/schemas/UtcTimestamp'
+        updatedAt:
+          $ref: '#/components/schemas/UtcTimestamp'
+    AccountBalance:
+      type: object
+      required: [accountId, currency, available, onHold, totalDebits, totalCredits, updatedAt]
+      properties:
+        accountId:
+          type: string
+          format: uuid
+        currency:
+          $ref: '#/components/schemas/Currency'
+        available:
+          $ref: '#/components/schemas/Money'
+        onHold:
+          $ref: '#/components/schemas/Money'
+        totalDebits:
+          $ref: '#/components/schemas/Money'
+        totalCredits:
+          $ref: '#/components/schemas/Money'
+        updatedAt:
+          $ref: '#/components/schemas/UtcTimestamp'
+    UpdateAccountStatusRequest:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          $ref: '#/components/schemas/AccountStatus'
+    StatementEntry:
+      type: object
+      required: [id, transactionId, direction, amount, currency, transactionType, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        transactionId:
+          type: string
+          format: uuid
+        direction:
+          $ref: '#/components/schemas/EntryDirection'
+        amount:
+          $ref: '#/components/schemas/Money'
+        currency:
+          $ref: '#/components/schemas/Currency'
+        transactionType:
+          $ref: '#/components/schemas/TransactionType'
+        description:
+          type: [string, 'null']
+          example: PIX recebido
+        createdAt:
+          $ref: '#/components/schemas/UtcTimestamp'
+
+    CreateTransactionRequest:
+      type: object
+      additionalProperties: false
+      required: [idempotencyKey, type, entries]
+      properties:
+        idempotencyKey:
+          type: string
+          minLength: 1
+          maxLength: 256
+          example: pix-e2e-20260611-0001
+        type:
+          $ref: '#/components/schemas/TransactionType'
+        description:
+          type: [string, 'null']
+          example: PIX recebido
+        metadata:
+          $ref: '#/components/schemas/Metadata'
+        entries:
+          type: array
+          minItems: 2
+          items:
+            $ref: '#/components/schemas/CreateTransactionEntry'
+    CreateTransactionEntry:
+      type: object
+      additionalProperties: false
+      required: [accountId, direction, amount, currency]
+      properties:
+        accountId:
+          type: string
+          format: uuid
+        direction:
+          $ref: '#/components/schemas/EntryDirection'
+        amount:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Valor positivo em centavos.
+          example: 15000
+        currency:
+          $ref: '#/components/schemas/Currency'
+    TransactionEntry:
+      type: object
+      required: [id, transactionId, accountId, direction, amount, currency, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        transactionId:
+          type: string
+          format: uuid
+        accountId:
+          type: string
+          format: uuid
+        direction:
+          $ref: '#/components/schemas/EntryDirection'
+        amount:
+          $ref: '#/components/schemas/Money'
+        currency:
+          $ref: '#/components/schemas/Currency'
+        createdAt:
+          $ref: '#/components/schemas/UtcTimestamp'
+    TransactionSummary:
+      type: object
+      required: [id, idempotencyKey, type, status, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        idempotencyKey:
+          type: string
+        type:
+          $ref: '#/components/schemas/TransactionType'
+        description:
+          type: [string, 'null']
+        status:
+          $ref: '#/components/schemas/TransactionStatus'
+        metadata:
+          $ref: '#/components/schemas/Metadata'
+        createdAt:
+          $ref: '#/components/schemas/UtcTimestamp'
+        committedAt:
+          oneOf:
+            - $ref: '#/components/schemas/UtcTimestamp'
+            - type: 'null'
+        voidedAt:
+          oneOf:
+            - $ref: '#/components/schemas/UtcTimestamp'
+            - type: 'null'
+    Transaction:
+      allOf:
+        - $ref: '#/components/schemas/TransactionSummary'
+        - type: object
+          required: [entries]
+          properties:
+            entries:
+              type: array
+              items:
+                $ref: '#/components/schemas/TransactionEntry'
+    VoidTransactionResponse:
+      type: object
+      required: [id, idempotencyKey, type, status, entries, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        idempotencyKey:
+          type: string
+          example: reversal:2607b209-d452-4f1d-9106-67be6623c729
+        type:
+          $ref: '#/components/schemas/TransactionType'
+        description:
+          type: [string, 'null']
+          example: Reversal of 2607b209-d452-4f1d-9106-67be6623c729
+        status:
+          $ref: '#/components/schemas/TransactionStatus'
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransactionEntry'
+        createdAt:
+          $ref: '#/components/schemas/UtcTimestamp'
+        committedAt:
+          oneOf:
+            - $ref: '#/components/schemas/UtcTimestamp'
+            - type: 'null'
+
+    PagedAccountsResponse:
+      allOf:
+        - $ref: '#/components/schemas/Pagination'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/Account'
+    PagedStatementResponse:
+      allOf:
+        - $ref: '#/components/schemas/Pagination'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/StatementEntry'
+    PagedTransactionsResponse:
+      allOf:
+        - $ref: '#/components/schemas/Pagination'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/TransactionSummary'
+    Pagination:
+      type: object
+      required: [page, pageSize, totalCount, totalPages]
+      properties:
+        page:
+          type: integer
+          format: int32
+          minimum: 1
+          example: 1
+        pageSize:
+          type: integer
+          format: int32
+          minimum: 1
+          example: 20
+        totalCount:
+          type: integer
+          format: int32
+          minimum: 0
+          example: 42
+        totalPages:
+          type: integer
+          format: int32
+          minimum: 0
+          example: 3
+
+    ProblemDetails:
+      type: object
+      required: [type, title, status, detail]
+      properties:
+        type:
+          type: string
+          format: uri
+          example: https://httpstatuses.com/404
+        title:
+          type: string
+          example: Not Found
+        status:
+          type: integer
+          format: int32
+          example: 404
+        detail:
+          type: string
+          example: The requested resource was not found.
+        instance:
+          type: string
+        errorCodes:
+          type: array
+          items:
+            type: string
+          example: [Accounts.NotFound]
+        traceId:
+          type: string
+    ValidationProblemDetails:
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+        - type: object
+          required: [errors]
+          properties:
+            errors:
+              type: object
+              additionalProperties:
+                type: array
+                items:
+                  type: string
