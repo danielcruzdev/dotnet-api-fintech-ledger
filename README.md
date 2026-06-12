@@ -134,6 +134,33 @@ Uma transação só é válida quando o total de débitos é igual ao total de
 créditos. Os valores são sempre positivos; a direção é representada por
 `DEBIT` ou `CREDIT`.
 
+Cada transação precisa de **pelo menos duas entries**, mas não necessariamente
+apenas duas. Uma entry representa um lançamento em uma conta. A API aceita
+qualquer quantidade de entries desde que:
+
+- exista pelo menos uma entry de débito e uma de crédito;
+- `SUM(DEBIT) = SUM(CREDIT)`;
+- todos os `amounts` sejam maiores que zero;
+- todas as entries usem a mesma moeda;
+- a moeda de cada entry corresponda à moeda da respectiva conta;
+- todas as contas envolvidas existam e estejam `ACTIVE`.
+
+O débito não significa sempre "retirar dinheiro", e o crédito não significa
+sempre "adicionar dinheiro". O efeito depende do tipo contábil da conta:
+
+| Tipo de conta | Exemplo no ledger | Aumenta com | Diminui com |
+|---|---|---|---|
+| `ASSET` | Dinheiro da fintech no banco | `DEBIT` | `CREDIT` |
+| `EXPENSE` | Tarifas e custos pagos | `DEBIT` | `CREDIT` |
+| `LIABILITY` | Saldo que a fintech deve ao cliente | `CREDIT` | `DEBIT` |
+| `REVENUE` | Receita de tarifas | `CREDIT` | `DEBIT` |
+| `EQUITY` | Patrimônio líquido | `CREDIT` | `DEBIT` |
+
+Por isso, a carteira de um cliente normalmente é uma conta `LIABILITY`: o
+saldo nela representa uma obrigação da fintech com o cliente.
+
+### Exemplo com duas entries: PIX recebido
+
 Exemplo: entrada de R$ 150,00, representada como `15000` centavos:
 
 | Conta | Direção | Amount |
@@ -146,9 +173,68 @@ SUM(DEBIT)  = 15000
 SUM(CREDIT) = 15000
 ```
 
+O `DEBIT` aumenta o ativo mantido no banco, enquanto o `CREDIT` aumenta o
+valor devido ao cliente. A transação registra simultaneamente os dois lados do
+mesmo evento financeiro.
+
+### Exemplo com três entries: pagamento com tarifa
+
+Uma transação também pode dividir um dos lados entre várias contas. Neste
+exemplo, o cliente paga R$ 102,00: R$ 100,00 são liquidados e R$ 2,00 viram
+receita de tarifa.
+
+| Conta | Direção | Amount |
+|---|---:|---:|
+| Carteira do cliente (`LIABILITY`) | `DEBIT` | `10200` |
+| Conta de liquidação (`ASSET`) | `CREDIT` | `10000` |
+| Receita de tarifas (`REVENUE`) | `CREDIT` | `200` |
+
+```text
+SUM(DEBIT)  = 10200
+SUM(CREDIT) = 10000 + 200 = 10200
+```
+
+### Como o saldo é calculado
+
+Para cada conta afetada, a API acumula `totalDebits` e `totalCredits` e calcula
+a alteração em `available` conforme o tipo da conta:
+
+```text
+ASSET e EXPENSE:                 available += debits - credits
+LIABILITY, REVENUE e EQUITY:     available += credits - debits
+```
+
+`totalDebits` e `totalCredits` são totais históricos. Eles nunca diminuem,
+inclusive após um estorno, pois o estorno adiciona novas entries na direção
+oposta. O campo `onHold` faz parte do modelo de saldo, mas a versão atual da
+API ainda não possui operações de bloqueio ou liberação de valores.
+
+### Estornos e imutabilidade
+
 Um estorno não apaga nem altera as entries originais. A API cria uma nova
 transação `ADJUSTMENT` com as direções invertidas e marca a transação original
 como `VOIDED`.
+
+Esse comportamento mantém uma trilha de auditoria completa. Se o estorno
+fizer uma conta `LIABILITY` ficar negativa, ele é rejeitado por saldo
+insuficiente.
+
+### Idempotência, atomicidade e concorrência
+
+- `idempotencyKey` identifica unicamente uma criação de transação. Repetir a
+  mesma chave retorna a transação existente sem duplicar entries ou saldos.
+- A transação, suas entries e todas as alterações de saldo são persistidas
+  atomicamente: ou tudo é confirmado, ou nada é aplicado.
+- Cada saldo possui uma coluna `version`. Alterações concorrentes com uma
+  versão desatualizada são rejeitadas com `409 Conflict`.
+- Contas `LIABILITY` não podem ficar com saldo `available` negativo.
+
+### Multi-moeda
+
+Contas podem usar moedas diferentes, como `BRL`, `USD` e `EUR`, mas uma única
+transação deve conter entries de apenas uma moeda. A API não realiza conversão
+cambial; uma operação de câmbio precisa ser modelada por operações próprias
+que preservem o balanceamento de cada moeda.
 
 ## Pré-requisitos
 
