@@ -52,9 +52,51 @@ public sealed class CreateTransactionTests(IntegrationTestFixture fixture)
     }
 
     [Fact]
-    public async Task CreateTransaction_WithAmountAboveInt32_PreservesAmountInCents()
+    public async Task CreateTransaction_WithDecimalAmount_PreservesAmount()
     {
-        const long amount = 3_000_000_000;
+        const decimal amount = 150.50m;
+        AccountSeed accounts = await SeedAccountsAsync();
+        object request = CreateRequest(
+            $"decimal-amount:{Guid.NewGuid()}",
+            accounts.AssetAccountId,
+            accounts.LiabilityAccountId,
+            amount);
+
+        HttpResponseMessage response =
+            await Client.PostAsJsonAsync("/api/v1/transactions", request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        CreateTransactionResponse? content =
+            await response.Content.ReadFromJsonAsync<CreateTransactionResponse>();
+
+        content.Should().NotBeNull();
+        content!.Entries.Should().OnlyContain(entry => entry.Amount == amount);
+        (await GetBalanceAsync(accounts.AssetAccountId)).Available.Should().Be(amount);
+        (await GetBalanceAsync(accounts.LiabilityAccountId)).Available.Should().Be(amount);
+    }
+
+    [Fact]
+    public async Task CreateTransaction_WithMoreThanTwoDecimalPlaces_Returns400()
+    {
+        AccountSeed accounts = await SeedAccountsAsync();
+        object request = CreateRequest(
+            $"invalid-decimal-scale:{Guid.NewGuid()}",
+            accounts.AssetAccountId,
+            accounts.LiabilityAccountId,
+            150.501m);
+
+        HttpResponseMessage response =
+            await Client.PostAsJsonAsync("/api/v1/transactions", request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        string content = await response.Content.ReadAsStringAsync();
+        content.Should().Contain("Amount must have at most two decimal places.");
+    }
+
+    [Fact]
+    public async Task CreateTransaction_WithAmountAboveInt32_PreservesAmount()
+    {
+        const decimal amount = 3_000_000_000.25m;
         AccountSeed accounts = await SeedAccountsAsync();
         object request = CreateRequest(
             $"large-amount:{Guid.NewGuid()}",
@@ -372,7 +414,7 @@ public sealed class CreateTransactionTests(IntegrationTestFixture fixture)
         string idempotencyKey,
         Guid debitAccountId,
         Guid creditAccountId,
-        long amount) =>
+        decimal amount) =>
         new
         {
             idempotencyKey,

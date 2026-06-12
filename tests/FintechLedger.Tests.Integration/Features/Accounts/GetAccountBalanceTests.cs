@@ -81,10 +81,10 @@ public sealed class GetAccountBalanceTests(IntegrationTestFixture fixture)
     }
 
     private async Task<Balance> SeedAccountWithBalanceAsync(
-        long available = 0,
-        long onHold = 0,
-        long totalDebits = 0,
-        long totalCredits = 0)
+        decimal available = 0,
+        decimal onHold = 0,
+        decimal totalDebits = 0,
+        decimal totalCredits = 0)
     {
         DateTime timestamp = DateTime.UtcNow;
         Account account = new()

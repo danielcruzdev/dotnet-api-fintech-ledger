@@ -37,6 +37,7 @@ public sealed class FintechLedgerDbContextTests
             .Be("ASSET");
 
         IEntityType entry = model.FindEntityType(typeof(Entry))!;
+        entry.FindProperty(nameof(Entry.Amount))!.GetColumnType().Should().Be("numeric(21,2)");
         entry.GetCheckConstraints()
             .Should()
             .ContainSingle(constraint => constraint.Name == "ck_entries_amount_positive");
@@ -49,6 +50,10 @@ public sealed class FintechLedgerDbContextTests
             .Be("PIX_IN");
 
         IEntityType balance = model.FindEntityType(typeof(Balance))!;
+        balance.FindProperty(nameof(Balance.Available))!.GetColumnType().Should().Be("numeric(21,2)");
+        balance.FindProperty(nameof(Balance.OnHold))!.GetColumnType().Should().Be("numeric(21,2)");
+        balance.FindProperty(nameof(Balance.TotalDebits))!.GetColumnType().Should().Be("numeric(21,2)");
+        balance.FindProperty(nameof(Balance.TotalCredits))!.GetColumnType().Should().Be("numeric(21,2)");
         balance.FindProperty(nameof(Balance.Version))!.IsConcurrencyToken.Should().BeTrue();
 
         model.GetEntityTypes()
@@ -75,10 +80,10 @@ public sealed class FintechLedgerDbContextTests
             .And.AllSatisfy(seed =>
             {
                 seed[nameof(Balance.Currency)].Should().Be("BRL");
-                seed[nameof(Balance.Available)].Should().Be(0L);
-                seed[nameof(Balance.OnHold)].Should().Be(0L);
-                seed[nameof(Balance.TotalDebits)].Should().Be(0L);
-                seed[nameof(Balance.TotalCredits)].Should().Be(0L);
+                seed[nameof(Balance.Available)].Should().Be(0m);
+                seed[nameof(Balance.OnHold)].Should().Be(0m);
+                seed[nameof(Balance.TotalDebits)].Should().Be(0m);
+                seed[nameof(Balance.TotalCredits)].Should().Be(0m);
                 seed[nameof(Balance.Version)].Should().Be(0L);
             });
     }

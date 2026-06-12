@@ -22,18 +22,22 @@ public sealed class BalanceConfiguration : IEntityTypeConfiguration<Balance>
 
         builder.Property(balance => balance.Available)
             .HasColumnName("available")
+            .HasPrecision(21, 2)
             .IsRequired();
 
         builder.Property(balance => balance.OnHold)
             .HasColumnName("on_hold")
+            .HasPrecision(21, 2)
             .IsRequired();
 
         builder.Property(balance => balance.TotalDebits)
             .HasColumnName("total_debits")
+            .HasPrecision(21, 2)
             .IsRequired();
 
         builder.Property(balance => balance.TotalCredits)
             .HasColumnName("total_credits")
+            .HasPrecision(21, 2)
             .IsRequired();
 
         builder.Property(balance => balance.Version)

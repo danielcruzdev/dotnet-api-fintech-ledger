@@ -6,13 +6,13 @@ public sealed class Balance
 
     public string Currency { get; set; } = string.Empty;
 
-    public long Available { get; set; }
+    public decimal Available { get; set; }
 
-    public long OnHold { get; set; }
+    public decimal OnHold { get; set; }
 
-    public long TotalDebits { get; set; }
+    public decimal TotalDebits { get; set; }
 
-    public long TotalCredits { get; set; }
+    public decimal TotalCredits { get; set; }
 
     public long Version { get; set; }
 

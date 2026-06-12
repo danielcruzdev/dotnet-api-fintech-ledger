@@ -32,6 +32,7 @@ public sealed class EntryConfiguration : IEntityTypeConfiguration<Entry>
 
         builder.Property(entry => entry.Amount)
             .HasColumnName("amount")
+            .HasPrecision(21, 2)
             .IsRequired();
 
         builder.Property(entry => entry.Currency)

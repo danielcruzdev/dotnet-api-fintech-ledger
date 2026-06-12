@@ -6,7 +6,7 @@ public sealed record GetAccountStatementResponse(
     Guid Id,
     Guid TransactionId,
     EntryDirection Direction,
-    long Amount,
+    decimal Amount,
     string Currency,
     TransactionType TransactionType,
     string? Description,

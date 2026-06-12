@@ -128,7 +128,7 @@ public sealed class CreateTransactionValidatorTests
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
-    public async Task Validate_WhenAmountIsNotPositive_ReturnsError(long amount)
+    public async Task Validate_WhenAmountIsNotPositive_ReturnsError(decimal amount)
     {
         CreateTransactionCommand command = CreateCommand(
             new(Guid.NewGuid(), EntryDirection.Debit, amount, "BRL"),
@@ -137,6 +137,30 @@ public sealed class CreateTransactionValidatorTests
         ValidationResult result = await _validator.ValidateAsync(command);
 
         result.Errors.Should().Contain(error => error.PropertyName.Contains(nameof(command.Entries)));
+    }
+
+    [Fact]
+    public async Task Validate_WhenAmountHasMoreThanTwoDecimalPlaces_ReturnsError()
+    {
+        CreateTransactionCommand command = CreateCommand(
+            new(Guid.NewGuid(), EntryDirection.Debit, 100.123m, "BRL"),
+            new(Guid.NewGuid(), EntryDirection.Credit, 100.123m, "BRL"));
+
+        ValidationResult result = await _validator.ValidateAsync(command);
+
+        result.Errors.Should().Contain(error => error.PropertyName.Contains(nameof(command.Entries)));
+    }
+
+    [Fact]
+    public async Task Validate_WhenAmountHasTwoDecimalPlaces_ReturnsNoErrors()
+    {
+        CreateTransactionCommand command = CreateCommand(
+            new(Guid.NewGuid(), EntryDirection.Debit, 150.50m, "BRL"),
+            new(Guid.NewGuid(), EntryDirection.Credit, 150.50m, "BRL"));
+
+        ValidationResult result = await _validator.ValidateAsync(command);
+
+        result.IsValid.Should().BeTrue();
     }
 
     [Fact]

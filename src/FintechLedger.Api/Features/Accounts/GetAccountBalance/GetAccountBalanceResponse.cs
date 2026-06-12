@@ -5,10 +5,10 @@ namespace FintechLedger.Api.Features.Accounts.GetAccountBalance;
 public sealed record GetAccountBalanceResponse(
     Guid AccountId,
     string Currency,
-    long Available,
-    long OnHold,
-    long TotalDebits,
-    long TotalCredits,
+    decimal Available,
+    decimal OnHold,
+    decimal TotalDebits,
+    decimal TotalCredits,
     DateTime UpdatedAt)
 {
     public static GetAccountBalanceResponse FromBalance(Balance balance) =>

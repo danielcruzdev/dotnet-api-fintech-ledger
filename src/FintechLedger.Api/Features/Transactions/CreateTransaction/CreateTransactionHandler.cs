@@ -190,13 +190,13 @@ public sealed class CreateTransactionHandler(FintechLedgerDbContext dbContext)
         AccountType accountType,
         IEnumerable<CreateTransactionEntryCommand> entries)
     {
-        long totalDebits = entries
+        decimal totalDebits = entries
             .Where(entry => entry.Direction == EntryDirection.Debit)
             .Sum(entry => entry.Amount);
-        long totalCredits = entries
+        decimal totalCredits = entries
             .Where(entry => entry.Direction == EntryDirection.Credit)
             .Sum(entry => entry.Amount);
-        long availableDelta = accountType is AccountType.Asset or AccountType.Expense
+        decimal availableDelta = accountType is AccountType.Asset or AccountType.Expense
             ? totalDebits - totalCredits
             : totalCredits - totalDebits;
 
@@ -204,7 +204,7 @@ public sealed class CreateTransactionHandler(FintechLedgerDbContext dbContext)
     }
 
     private sealed record BalanceMutation(
-        long AvailableDelta,
-        long TotalDebits,
-        long TotalCredits);
+        decimal AvailableDelta,
+        decimal TotalDebits,
+        decimal TotalCredits);
 }

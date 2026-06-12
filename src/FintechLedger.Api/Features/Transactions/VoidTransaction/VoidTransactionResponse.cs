@@ -35,7 +35,7 @@ public sealed record VoidTransactionEntryResponse(
     Guid TransactionId,
     Guid AccountId,
     EntryDirection Direction,
-    long Amount,
+    decimal Amount,
     string Currency,
     DateTime CreatedAt)
 {

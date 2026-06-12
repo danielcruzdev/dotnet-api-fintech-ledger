@@ -140,9 +140,9 @@ public sealed class VoidTransactionTests(IntegrationTestFixture fixture)
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
-    private async Task<TransactionSeed> SeedCommittedTransactionAsync(long? liabilityAvailable = null)
+    private async Task<TransactionSeed> SeedCommittedTransactionAsync(decimal? liabilityAvailable = null)
     {
-        const long amount = 10000;
+        const decimal amount = 100.50m;
         DateTime timestamp = DateTime.UtcNow.AddMinutes(-1);
         Account asset = CreateAccount("Void Asset", AccountType.Asset, timestamp);
         Account liability = CreateAccount("Void Liability", AccountType.Liability, timestamp);
@@ -198,9 +198,9 @@ public sealed class VoidTransactionTests(IntegrationTestFixture fixture)
 
     private static Balance CreateBalance(
         Account account,
-        long available,
-        long totalDebits,
-        long totalCredits,
+        decimal available,
+        decimal totalDebits,
+        decimal totalCredits,
         DateTime timestamp) =>
         new()
         {
@@ -217,7 +217,7 @@ public sealed class VoidTransactionTests(IntegrationTestFixture fixture)
         Guid transactionId,
         Guid accountId,
         EntryDirection direction,
-        long amount,
+        decimal amount,
         DateTime timestamp) =>
         new()
         {
@@ -267,5 +267,5 @@ public sealed class VoidTransactionTests(IntegrationTestFixture fixture)
         Guid TransactionId,
         Guid AssetAccountId,
         Guid LiabilityAccountId,
-        long Amount);
+        decimal Amount);
 }

@@ -11,7 +11,7 @@ real via Testcontainers.
 
 ## Principais características
 
-- Valores monetários armazenados como `long` em centavos, nunca como ponto flutuante.
+- Valores monetários armazenados como `decimal`/`numeric(21,2)`, nunca como ponto flutuante.
 - Partidas dobradas: toda transação exige `SUM(DEBIT) = SUM(CREDIT)`.
 - Ledger append-only: correções geram uma nova transação de estorno.
 - Idempotência por `idempotencyKey`.
@@ -97,10 +97,10 @@ erDiagram
     BALANCES {
         uuid account_id PK
         varchar currency
-        bigint available
-        bigint on_hold
-        bigint total_debits
-        bigint total_credits
+        numeric available
+        numeric on_hold
+        numeric total_debits
+        numeric total_credits
         bigint version
         timestamptz updated_at
     }
@@ -122,7 +122,7 @@ erDiagram
         uuid transaction_id FK
         uuid account_id FK
         varchar direction
-        bigint amount
+        numeric amount
         varchar currency
         timestamptz created_at
     }
@@ -140,7 +140,7 @@ qualquer quantidade de entries desde que:
 
 - exista pelo menos uma entry de débito e uma de crédito;
 - `SUM(DEBIT) = SUM(CREDIT)`;
-- todos os `amounts` sejam maiores que zero;
+- todos os `amounts` sejam maiores que zero e tenham no máximo duas casas decimais;
 - todas as entries usem a mesma moeda;
 - a moeda de cada entry corresponda à moeda da respectiva conta;
 - todas as contas envolvidas existam e estejam `ACTIVE`.
@@ -161,16 +161,16 @@ saldo nela representa uma obrigação da fintech com o cliente.
 
 ### Exemplo com duas entries: PIX recebido
 
-Exemplo: entrada de R$ 150,00, representada como `15000` centavos:
+Exemplo: entrada de R$ 150,50, representada como `150.50`:
 
 | Conta | Direção | Amount |
 |---|---:|---:|
-| Conta de liquidação (`ASSET`) | `DEBIT` | `15000` |
-| Carteira do cliente (`LIABILITY`) | `CREDIT` | `15000` |
+| Conta de liquidação (`ASSET`) | `DEBIT` | `150.50` |
+| Carteira do cliente (`LIABILITY`) | `CREDIT` | `150.50` |
 
 ```text
-SUM(DEBIT)  = 15000
-SUM(CREDIT) = 15000
+SUM(DEBIT)  = 150.50
+SUM(CREDIT) = 150.50
 ```
 
 O `DEBIT` aumenta o ativo mantido no banco, enquanto o `CREDIT` aumenta o
@@ -185,13 +185,13 @@ receita de tarifa.
 
 | Conta | Direção | Amount |
 |---|---:|---:|
-| Carteira do cliente (`LIABILITY`) | `DEBIT` | `10200` |
-| Conta de liquidação (`ASSET`) | `CREDIT` | `10000` |
-| Receita de tarifas (`REVENUE`) | `CREDIT` | `200` |
+| Carteira do cliente (`LIABILITY`) | `DEBIT` | `102.00` |
+| Conta de liquidação (`ASSET`) | `CREDIT` | `100.00` |
+| Receita de tarifas (`REVENUE`) | `CREDIT` | `2.00` |
 
 ```text
-SUM(DEBIT)  = 10200
-SUM(CREDIT) = 10000 + 200 = 10200
+SUM(DEBIT)  = 102.00
+SUM(CREDIT) = 100.00 + 2.00 = 102.00
 ```
 
 ### Como o saldo é calculado
@@ -323,13 +323,13 @@ curl -X POST http://localhost:5179/api/v1/transactions \
       {
         "accountId": "11111111-1111-1111-1111-111111111111",
         "direction": "DEBIT",
-        "amount": 15000,
+        "amount": 150.50,
         "currency": "BRL"
       },
       {
         "accountId": "22222222-2222-2222-2222-222222222222",
         "direction": "CREDIT",
-        "amount": 15000,
+        "amount": 150.50,
         "currency": "BRL"
       }
     ]
@@ -370,8 +370,10 @@ estornos concorrentes.
 
 ## Decisões financeiras
 
-- `amount`, `available`, `onHold`, `totalDebits` e `totalCredits` usam `bigint`
-  no PostgreSQL e `long` no C#.
+- `amount`, `available`, `onHold`, `totalDebits` e `totalCredits` usam
+  `numeric(21,2)` no PostgreSQL e `decimal` no C#.
+- Valores monetários são enviados na unidade principal da moeda com no máximo
+  duas casas decimais, por exemplo `150.50` para R$ 150,50.
 - Timestamps são UTC e armazenados como `timestamptz`.
 - Contas `LIABILITY` não podem ficar com `available` negativo.
 - Toda atualização de saldo compara e incrementa `version`.

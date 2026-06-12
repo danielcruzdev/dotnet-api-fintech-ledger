@@ -105,5 +105,5 @@ public sealed record CreateTransactionRequest(
 public sealed record CreateTransactionEntryRequest(
     Guid AccountId,
     string? Direction,
-    long Amount,
+    decimal Amount,
     string? Currency);

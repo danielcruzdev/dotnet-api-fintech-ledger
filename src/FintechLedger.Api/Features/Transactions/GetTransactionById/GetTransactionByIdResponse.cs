@@ -39,7 +39,7 @@ public sealed record GetTransactionByIdEntryResponse(
     Guid TransactionId,
     Guid AccountId,
     EntryDirection Direction,
-    long Amount,
+    decimal Amount,
     string Currency,
     DateTime CreatedAt)
 {

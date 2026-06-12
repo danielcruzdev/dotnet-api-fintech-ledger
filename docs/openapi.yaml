@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: |
     API de ledger financeiro com partidas dobradas, idempotencia, suporte
-    multi-moeda e valores monetarios representados como inteiros em centavos.
+    multi-moeda e valores monetarios decimais com ate duas casas.
 servers:
   - url: http://localhost:5179
     description: Ambiente local
@@ -103,7 +103,7 @@ paths:
       tags: [Accounts]
       operationId: getAccountBalance
       summary: Consultar saldo da conta
-      description: Todos os valores monetarios sao inteiros em centavos.
+      description: Todos os valores monetarios usam a unidade principal da moeda com ate duas casas decimais.
       responses:
         '200':
           description: Saldo atual.
@@ -205,11 +205,11 @@ paths:
               entries:
                 - accountId: 8f11eaf8-e67e-46dd-a17a-61ecf53f7780
                   direction: DEBIT
-                  amount: 15000
+                  amount: 150.50
                   currency: BRL
                 - accountId: 9bce813e-b3c2-475e-b9bf-3dd1e7b64871
                   direction: CREDIT
-                  amount: 15000
+                  amount: 150.50
                   currency: BRL
       responses:
         '201':
@@ -525,10 +525,11 @@ components:
       example:
         source: mobile-app
     Money:
-      type: integer
-      format: int64
-      description: Valor monetario em centavos.
-      example: 15000
+      type: number
+      format: decimal
+      multipleOf: 0.01
+      description: Valor monetario na unidade principal da moeda, com ate duas casas decimais.
+      example: 150.50
     UtcTimestamp:
       type: string
       format: date-time
@@ -677,11 +678,12 @@ components:
         direction:
           $ref: '#/components/schemas/EntryDirection'
         amount:
-          type: integer
-          format: int64
-          minimum: 1
-          description: Valor positivo em centavos.
-          example: 15000
+          type: number
+          format: decimal
+          exclusiveMinimum: 0
+          multipleOf: 0.01
+          description: Valor positivo na unidade principal da moeda, com ate duas casas decimais.
+          example: 150.50
         currency:
           $ref: '#/components/schemas/Currency'
     TransactionEntry:

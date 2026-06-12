@@ -15,5 +15,5 @@ public sealed record CreateTransactionCommand(
 public sealed record CreateTransactionEntryCommand(
     Guid AccountId,
     EntryDirection Direction,
-    long Amount,
+    decimal Amount,
     string Currency);

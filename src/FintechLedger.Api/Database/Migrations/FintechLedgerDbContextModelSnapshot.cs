@@ -122,8 +122,9 @@ namespace FintechLedger.Api.Database.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("account_id");
 
-                    b.Property<long>("Available")
-                        .HasColumnType("bigint")
+                    b.Property<decimal>("Available")
+                        .HasPrecision(21, 2)
+                        .HasColumnType("numeric(21,2)")
                         .HasColumnName("available");
 
                     b.Property<string>("Currency")
@@ -132,16 +133,19 @@ namespace FintechLedger.Api.Database.Migrations
                         .HasColumnType("character varying(3)")
                         .HasColumnName("currency");
 
-                    b.Property<long>("OnHold")
-                        .HasColumnType("bigint")
+                    b.Property<decimal>("OnHold")
+                        .HasPrecision(21, 2)
+                        .HasColumnType("numeric(21,2)")
                         .HasColumnName("on_hold");
 
-                    b.Property<long>("TotalCredits")
-                        .HasColumnType("bigint")
+                    b.Property<decimal>("TotalCredits")
+                        .HasPrecision(21, 2)
+                        .HasColumnType("numeric(21,2)")
                         .HasColumnName("total_credits");
 
-                    b.Property<long>("TotalDebits")
-                        .HasColumnType("bigint")
+                    b.Property<decimal>("TotalDebits")
+                        .HasPrecision(21, 2)
+                        .HasColumnType("numeric(21,2)")
                         .HasColumnName("total_debits");
 
                     b.Property<DateTime>("UpdatedAt")
@@ -161,33 +165,33 @@ namespace FintechLedger.Api.Database.Migrations
                         new
                         {
                             AccountId = new Guid("01945f5d-ec00-7000-8000-000000000001"),
-                            Available = 0L,
+                            Available = 0m,
                             Currency = "BRL",
-                            OnHold = 0L,
-                            TotalCredits = 0L,
-                            TotalDebits = 0L,
+                            OnHold = 0m,
+                            TotalCredits = 0m,
+                            TotalDebits = 0m,
                             UpdatedAt = new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 0L
                         },
                         new
                         {
                             AccountId = new Guid("01945f5d-ec00-7000-8000-000000000002"),
-                            Available = 0L,
+                            Available = 0m,
                             Currency = "BRL",
-                            OnHold = 0L,
-                            TotalCredits = 0L,
-                            TotalDebits = 0L,
+                            OnHold = 0m,
+                            TotalCredits = 0m,
+                            TotalDebits = 0m,
                             UpdatedAt = new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 0L
                         },
                         new
                         {
                             AccountId = new Guid("01945f5d-ec00-7000-8000-000000000003"),
-                            Available = 0L,
+                            Available = 0m,
                             Currency = "BRL",
-                            OnHold = 0L,
-                            TotalCredits = 0L,
-                            TotalDebits = 0L,
+                            OnHold = 0m,
+                            TotalCredits = 0m,
+                            TotalDebits = 0m,
                             UpdatedAt = new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Version = 0L
                         });
@@ -204,8 +208,9 @@ namespace FintechLedger.Api.Database.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("account_id");
 
-                    b.Property<long>("Amount")
-                        .HasColumnType("bigint")
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(21, 2)
+                        .HasColumnType("numeric(21,2)")
                         .HasColumnName("amount");
 
                     b.Property<DateTime>("CreatedAt")

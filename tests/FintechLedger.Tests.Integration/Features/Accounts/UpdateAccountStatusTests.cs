@@ -70,8 +70,8 @@ public sealed class UpdateAccountStatusTests(IntegrationTestFixture fixture)
     [InlineData(1000, 0)]
     [InlineData(0, 1000)]
     public async Task UpdateAccountStatus_CloseWithBalance_Returns422(
-        long available,
-        long onHold)
+        decimal available,
+        decimal onHold)
     {
         Account account = await SeedAccountAsync(
             AccountStatus.Active,
@@ -120,8 +120,8 @@ public sealed class UpdateAccountStatusTests(IntegrationTestFixture fixture)
 
     private async Task<Account> SeedAccountAsync(
         AccountStatus status,
-        long available = 0,
-        long onHold = 0)
+        decimal available = 0,
+        decimal onHold = 0)
     {
         DateTime timestamp = DateTime.UtcNow.AddMinutes(-1);
         Account account = new()

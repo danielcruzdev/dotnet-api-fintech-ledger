@@ -177,13 +177,13 @@ public sealed class VoidTransactionHandler(FintechLedgerDbContext dbContext)
         AccountType accountType,
         IEnumerable<Entry> originalEntries)
     {
-        long reversalDebits = originalEntries
+        decimal reversalDebits = originalEntries
             .Where(entry => entry.Direction == EntryDirection.Credit)
             .Sum(entry => entry.Amount);
-        long reversalCredits = originalEntries
+        decimal reversalCredits = originalEntries
             .Where(entry => entry.Direction == EntryDirection.Debit)
             .Sum(entry => entry.Amount);
-        long availableDelta = accountType is AccountType.Asset or AccountType.Expense
+        decimal availableDelta = accountType is AccountType.Asset or AccountType.Expense
             ? reversalDebits - reversalCredits
             : reversalCredits - reversalDebits;
 
@@ -196,7 +196,7 @@ public sealed class VoidTransactionHandler(FintechLedgerDbContext dbContext)
             : EntryDirection.Debit;
 
     private sealed record BalanceMutation(
-        long AvailableDelta,
-        long TotalDebits,
-        long TotalCredits);
+        decimal AvailableDelta,
+        decimal TotalDebits,
+        decimal TotalCredits);
 }

@@ -1,4 +1,3 @@
-using System.Numerics;
 using FintechLedger.Domain.Enums;
 using FluentValidation;
 
@@ -43,12 +42,12 @@ public sealed class CreateTransactionValidator : AbstractValidator<CreateTransac
 
     private static bool BeBalanced(IReadOnlyList<CreateTransactionEntryCommand> entries)
     {
-        BigInteger debits = entries
+        decimal debits = entries
             .Where(entry => entry.Direction == EntryDirection.Debit)
-            .Aggregate(BigInteger.Zero, (total, entry) => total + entry.Amount);
-        BigInteger credits = entries
+            .Sum(entry => entry.Amount);
+        decimal credits = entries
             .Where(entry => entry.Direction == EntryDirection.Credit)
-            .Aggregate(BigInteger.Zero, (total, entry) => total + entry.Amount);
+            .Sum(entry => entry.Amount);
 
         return debits == credits;
     }
@@ -65,13 +64,23 @@ public sealed class CreateTransactionValidator : AbstractValidator<CreateTransac
                 .IsInEnum();
 
             RuleFor(entry => entry.Amount)
-                .GreaterThan(0);
+                .GreaterThan(0)
+                .LessThanOrEqualTo(9_999_999_999_999_999_999.99m)
+                .Must(HaveAtMostTwoDecimalPlaces)
+                .WithMessage("Amount must have at most two decimal places.");
 
             RuleFor(entry => entry.Currency)
                 .NotEmpty()
                 .Length(3)
                 .Matches("^[A-Z]{3}$")
                 .WithMessage("Currency must be a three-character uppercase ISO 4217 code.");
+        }
+
+        private static bool HaveAtMostTwoDecimalPlaces(decimal amount)
+        {
+            int scale = (decimal.GetBits(amount)[3] >> 16) & 0xFF;
+
+            return scale <= 2;
         }
     }
 }
